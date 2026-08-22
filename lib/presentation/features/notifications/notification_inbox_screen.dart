@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -31,8 +33,13 @@ class _NotificationInboxView extends StatelessWidget {
   const _NotificationInboxView();
 
   Future<void> _open(BuildContext context, String notificationId, String? taskId) async {
-    await context.read<NotificationInboxCubit>().markRead(notificationId);
-    if (taskId == null || !context.mounted) return;
+    // Fire-and-forget: `markRead` reloads the whole list, which replaces
+    // this notification's ListTile (and would invalidate its own
+    // BuildContext) — using the BlocBuilder's own stable context (passed in
+    // by the caller, not the per-item builder context) means navigation
+    // below isn't cancelled by that reload, and doesn't have to wait for it.
+    unawaited(context.read<NotificationInboxCubit>().markRead(notificationId));
+    if (taskId == null) return;
     try {
       final task = await sl<TaskRepository>().getTask(taskId);
       if (context.mounted) context.push(AppRoutes.taskDetails(task.projectId, task.id));
@@ -58,14 +65,16 @@ class _NotificationInboxView extends StatelessWidget {
                   padding: const EdgeInsets.all(AppSpacing.md),
                   itemCount: notifications.length,
                   separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
-                  itemBuilder: (context, index) {
+                  itemBuilder: (itemContext, index) {
                     final n = notifications[index];
                     return Card(
-                      color: n.read ? null : Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.4),
+                      color: n.read ? null : Theme.of(itemContext).colorScheme.primaryContainer.withValues(alpha: 0.4),
                       child: ListTile(
                         leading: Icon(n.read ? Icons.notifications_none : Icons.notifications_active),
                         title: Text(n.message),
                         subtitle: Text(DateFormat.yMMMd().add_jm().format(n.createdAt)),
+                        // Uses the BlocBuilder's own (stable) `context`, not
+                        // `itemContext` — see `_open`'s doc comment.
                         onTap: () => _open(context, n.id, n.taskId),
                       ),
                     );
