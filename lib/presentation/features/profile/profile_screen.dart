@@ -30,9 +30,9 @@ class _ProfileView extends StatelessWidget {
   /// Explains why "Sync now" is greyed out — it isn't a stalled/broken
   /// button, there's just genuinely nothing to sync in that state.
   String _pendingOpsSubtitle(ProfileState state) {
-    if (state.offline) return "${state.pendingOpsCount} queued — go back online to sync";
+    if (state.offline) return "${state.pendingOpsCount} queued — go back online, then tap Sync now";
     if (state.pendingOpsCount == 0) return 'Nothing queued — make an edit while offline to test this';
-    return '${state.pendingOpsCount} queued';
+    return '${state.pendingOpsCount} queued — tap Sync now to apply them';
   }
 
   /// Screens that were already loaded before a toggle changes (e.g. a shell
@@ -119,7 +119,12 @@ class _ProfileView extends StatelessWidget {
                       value: state.offline,
                       onChanged: (value) {
                         cubit.setOffline(value);
-                        _confirmToggle(context, value, 'Now offline.', 'Back online — syncing any queued edits.');
+                        _confirmToggle(
+                          context,
+                          value,
+                          'Now offline.',
+                          "Back online — tap 'Sync now' below to apply any queued edits.",
+                        );
                       },
                     ),
                     SwitchListTile(

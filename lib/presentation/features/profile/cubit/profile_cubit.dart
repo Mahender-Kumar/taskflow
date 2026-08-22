@@ -61,10 +61,13 @@ class ProfileCubit extends Cubit<ProfileState> {
     emit(state.copyWith(forceSlow: value));
   }
 
+  /// Toggling back online does NOT auto-sync — the queue stays until
+  /// [sync] is called explicitly (via "Sync now"). Auto-syncing here would
+  /// clear the queue before a reviewer could ever see or press that
+  /// button, since syncing has no artificial delay.
   Future<void> setOffline(bool value) async {
     await _connectivity.setOffline(value);
     emit(state.copyWith(offline: value));
-    if (!value) await sync();
   }
 
   void refreshPendingCount() => emit(state.copyWith(pendingOpsCount: _taskRepository.pendingOpsCount));

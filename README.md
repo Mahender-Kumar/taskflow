@@ -118,10 +118,11 @@ Everything else lives in the repository implementations (`lib/data/repositories_
   mirrored to `SharedPreferences` (`CacheLocalDataSource`). When the device is in simulated
   offline mode, reads are served from that cache instead, wrapped in a `Cached<T>` with
   `isStale: true` so the UI can show a "showing cached data" banner.
-- **Offline pending-ops queue** — task status/priority/assignee edits made while offline are
-  applied optimistically to the cached copy and appended to a queue
-  (`PendingOpsLocalDataSource`). Flipping back online (or tapping "Sync now" in Profile) replays
-  the queue through the real datasource calls and clears it.
+- **Offline pending-ops queue** — task edits made while offline (status/priority/assignee, or a
+  full edit via the Edit screen) are applied optimistically to the cached copy and appended to a
+  queue (`PendingOpsLocalDataSource`). Going back online does **not** auto-sync — tapping "Sync
+  now" in Profile is what replays the queue through the real datasource calls and clears it, so
+  the queue is actually visible/demonstrable rather than clearing itself instantly.
 - **Deterministic error triggers**, independent of the toggles above — see
   [Simulating errors](#simulating-errors-and-offline-mode-for-reviewers).
 
@@ -199,7 +200,7 @@ All of the following live in **Profile → Developer options**:
 |---|---|
 | **Force network errors** | Every data call fails with a simulated timeout, after the usual delay. |
 | **Force slow network** | Stretches the simulated delay to ~2.5s (loading states become easy to see/screenshot). |
-| **Simulate offline mode** | Projects/tasks are served from the last-cached copy (banner shown, marked stale). Status/priority/assignee edits are queued instead of failing. Toggling back off auto-syncs the queue (or use "Sync now"). |
+| **Simulate offline mode** | Projects/tasks are served from the last-cached copy (banner shown, marked stale). Task edits (status/priority/assignee, or a full edit) are queued instead of failing. Toggling back off does *not* auto-sync — tap "Sync now" in Profile to replay the queue. |
 
 Each toggle takes effect immediately for anything fetched *after* you flip it (a snackbar
 confirms this). It does **not** retroactively refresh a screen that's already loaded — the
