@@ -27,6 +27,14 @@ class ProfileScreen extends StatelessWidget {
 class _ProfileView extends StatelessWidget {
   const _ProfileView();
 
+  /// Explains why "Sync now" is greyed out — it isn't a stalled/broken
+  /// button, there's just genuinely nothing to sync in that state.
+  String _pendingOpsSubtitle(ProfileState state) {
+    if (state.offline) return "${state.pendingOpsCount} queued — go back online to sync";
+    if (state.pendingOpsCount == 0) return 'Nothing queued — make an edit while offline to test this';
+    return '${state.pendingOpsCount} queued';
+  }
+
   /// Screens that were already loaded before a toggle changes (e.g. a shell
   /// tab visited earlier) don't automatically react to it — they only pick
   /// up the new setting on their next fetch. This snackbar makes clear the
@@ -134,7 +142,7 @@ class _ProfileView extends StatelessWidget {
                     ),
                     ListTile(
                       title: const Text('Pending offline changes'),
-                      subtitle: Text('${state.pendingOpsCount} queued'),
+                      subtitle: Text(_pendingOpsSubtitle(state)),
                       trailing: FilledButton(
                         onPressed: state.syncing || state.offline || state.pendingOpsCount == 0
                             ? null
