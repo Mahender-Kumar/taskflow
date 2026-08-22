@@ -15,7 +15,9 @@ class PendingOpsLocalDataSource {
 
   List<PendingOpModel> readAll() {
     final raw = _prefs.getString(AppConstants.pendingOpsKey);
-    if (raw == null) return const [];
+    // A growable `[]`, not `const []` — callers (namely `add`) mutate the
+    // list returned here, which throws on a const/unmodifiable list.
+    if (raw == null) return [];
     final list = jsonDecode(raw) as List<dynamic>;
     return list.map((e) => PendingOpModel.fromJson(e as Map<String, dynamic>)).toList();
   }
