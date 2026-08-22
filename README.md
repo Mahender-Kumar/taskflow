@@ -96,10 +96,17 @@ would add ceremony with no corresponding benefit here.
 
 `MockDataSource` (`lib/data/datasources/mock_data_source.dart`) loads
 `assets/mock_data/taskflow_mock_data.json` once via `rootBundle`, parses every top-level key into
-its own typed model list, and holds a **mutable in-memory copy** — so creates/updates/deletes
-persist for the life of the app run, the way a real backend would hold state, without writing
-back to the bundled asset. It has no knowledge of caching, offline mode, or network delay; it is
-a plain data reader/writer, which is what keeps it swappable for a real HTTP client later.
+its own typed model list, and holds a **mutable in-memory copy** — so creates/updates/deletes are
+immediately visible everywhere, the way a real backend would hold state, without writing back to
+the bundled asset itself. It has no knowledge of caching, offline mode, or network delay; it is a
+plain data reader/writer, which is what keeps it swappable for a real HTTP client later.
+
+Projects and tasks specifically also get a full-collection snapshot written to
+`SharedPreferences` after every create/update/delete, and that snapshot — not the original
+asset — is what's loaded on the next app start. In practice this means a project or task you
+create survives fully closing and reopening the app; only the bundled JSON file on disk is ever
+left untouched. New ids never collide with anything restored from a previous run because the
+id counters fast-forward past the highest id found in the restored data.
 
 Everything else lives in the repository implementations (`lib/data/repositories_impl/`):
 
@@ -193,6 +200,12 @@ All of the following live in **Profile → Developer options**:
 | **Force network errors** | Every data call fails with a simulated timeout, after the usual delay. |
 | **Force slow network** | Stretches the simulated delay to ~2.5s (loading states become easy to see/screenshot). |
 | **Simulate offline mode** | Projects/tasks are served from the last-cached copy (banner shown, marked stale). Status/priority/assignee edits are queued instead of failing. Toggling back off auto-syncs the queue (or use "Sync now"). |
+
+Each toggle takes effect immediately for anything fetched *after* you flip it (a snackbar
+confirms this). It does **not** retroactively refresh a screen that's already loaded — the
+Dashboard/Projects/Notifications tabs each load once and then keep their state as you switch
+between tabs, exactly like a real app's tab bar. Pull-to-refresh (or navigate into a project,
+which always fetches fresh) to see a toggle's effect on a screen you'd already visited.
 
 Deterministic triggers that work **regardless of the toggles above**:
 

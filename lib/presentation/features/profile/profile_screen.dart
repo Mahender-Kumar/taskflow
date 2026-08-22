@@ -27,6 +27,20 @@ class ProfileScreen extends StatelessWidget {
 class _ProfileView extends StatelessWidget {
   const _ProfileView();
 
+  /// Screens that were already loaded before a toggle changes (e.g. a shell
+  /// tab visited earlier) don't automatically react to it — they only pick
+  /// up the new setting on their next fetch. This snackbar makes clear the
+  /// toggle *did* take effect immediately, even though nothing visibly
+  /// changes on this screen.
+  void _confirmToggle(BuildContext context, bool value, String onLabel, String offLabel) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('${value ? onLabel : offLabel} Pull to refresh on other tabs to see it take effect.'),
+        duration: const Duration(seconds: 3),
+      ));
+  }
+
   Future<void> _logout(BuildContext context) async {
     final confirmed = await showConfirmDialog(
       context,
@@ -80,7 +94,8 @@ class _ProfileView extends StatelessWidget {
           const SizedBox(height: AppSpacing.lg),
           Text('Developer options', style: Theme.of(context).textTheme.titleSmall),
           Text(
-            'Used to demonstrate the simulated network conditions required by the assignment.',
+            'Used to demonstrate the simulated network conditions required by the assignment. '
+            'Screens already open elsewhere only pick up a change on their next pull-to-refresh.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -94,19 +109,28 @@ class _ProfileView extends StatelessWidget {
                       title: const Text('Simulate offline mode'),
                       subtitle: const Text('Serves cached projects/tasks; queues task edits to sync later'),
                       value: state.offline,
-                      onChanged: cubit.setOffline,
+                      onChanged: (value) {
+                        cubit.setOffline(value);
+                        _confirmToggle(context, value, 'Now offline.', 'Back online — syncing any queued edits.');
+                      },
                     ),
                     SwitchListTile(
                       title: const Text('Force network errors'),
                       subtitle: const Text('Every data call fails with a simulated timeout'),
                       value: state.forceErrors,
-                      onChanged: cubit.setForceErrors,
+                      onChanged: (value) {
+                        cubit.setForceErrors(value);
+                        _confirmToggle(context, value, 'Now forcing errors.', 'No longer forcing errors.');
+                      },
                     ),
                     SwitchListTile(
                       title: const Text('Force slow network'),
                       subtitle: const Text('Stretches the simulated delay to ~2.5s'),
                       value: state.forceSlow,
-                      onChanged: cubit.setForceSlow,
+                      onChanged: (value) {
+                        cubit.setForceSlow(value);
+                        _confirmToggle(context, value, 'Now forcing a slow network.', 'No longer forcing a slow network.');
+                      },
                     ),
                     ListTile(
                       title: const Text('Pending offline changes'),
