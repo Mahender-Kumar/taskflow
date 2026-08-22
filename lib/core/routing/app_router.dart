@@ -15,35 +15,18 @@ import '../../presentation/features/tasks/create_edit_task_screen.dart';
 import '../../presentation/features/tasks/task_details_screen.dart';
 import 'app_routes.dart';
 import 'go_router_refresh_stream.dart';
+import 'redirect_decider.dart';
 
 GoRouter buildAppRouter(AuthSessionCubit authSessionCubit) {
+  final redirectDecider = RedirectDecider();
+
   return GoRouter(
     initialLocation: AppRoutes.splash,
     refreshListenable: GoRouterRefreshStream(authSessionCubit.stream),
-    redirect: (context, state) {
-      final authState = authSessionCubit.state;
-      final location = state.matchedLocation;
-
-      if (authState is AuthSessionUnknown) {
-        return location == AppRoutes.splash ? null : AppRoutes.splash;
-      }
-
-      final loggedIn = authState is AuthSessionAuthenticated;
-
-      // The auth state is resolved (no longer Unknown) — Splash must always
-      // hand off to Home or Login here. Without this, landing on `/splash`
-      // while Unauthenticated would fall through the generic check below
-      // (since `/splash` was also treated as an "auth screen") and never
-      // redirect anywhere, leaving Splash's spinner on screen forever.
-      if (location == AppRoutes.splash) {
-        return loggedIn ? AppRoutes.home : AppRoutes.login;
-      }
-
-      final onAuthOnlyScreens = location == AppRoutes.login || location == AppRoutes.register;
-      if (!loggedIn && !onAuthOnlyScreens) return AppRoutes.login;
-      if (loggedIn && onAuthOnlyScreens) return AppRoutes.home;
-      return null;
-    },
+    redirect: (context, state) => redirectDecider.decide(
+      authState: authSessionCubit.state,
+      location: state.uri.toString(),
+    ),
     routes: [
       GoRoute(path: AppRoutes.splash, builder: (context, state) => const SplashScreen()),
       GoRoute(path: AppRoutes.login, builder: (context, state) => const LoginScreen()),
