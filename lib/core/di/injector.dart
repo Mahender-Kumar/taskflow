@@ -38,7 +38,7 @@ Future<void> setupInjector() async {
   sl.registerSingleton<DebugSettingsStore>(debugSettings);
 
   sl.registerLazySingleton<SimulatedNetwork>(() => SimulatedNetwork(sl()));
-  sl.registerLazySingleton<MockDataSource>(() => MockDataSource());
+  sl.registerLazySingleton<MockDataSource>(() => MockDataSource(sl()));
   sl.registerLazySingleton<SecureTokenLocalDataSource>(() => SecureTokenLocalDataSource());
   sl.registerLazySingleton<CacheLocalDataSource>(() => CacheLocalDataSource(sl()));
   sl.registerLazySingleton<PendingOpsLocalDataSource>(() => PendingOpsLocalDataSource(sl()));

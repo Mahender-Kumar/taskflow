@@ -22,4 +22,10 @@ class AppConstants {
   static const cachedAtSuffix = '.cached_at';
 
   static const pendingOpsKey = 'offline.pending_ops';
+
+  /// Full-collection snapshots written after every mutation so
+  /// created/edited/deleted projects and tasks survive an app restart
+  /// instead of resetting to the bundled asset's original contents.
+  static const mockDataProjectsOverrideKey = 'mock_data.projects_override';
+  static const mockDataTasksOverrideKey = 'mock_data.tasks_override';
 }

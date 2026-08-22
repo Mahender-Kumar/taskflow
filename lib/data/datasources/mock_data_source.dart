@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/errors/exceptions.dart';
@@ -25,6 +26,10 @@ import '../models/user_model.dart';
 /// delay, or authorization; those are the repository layer's job, which is
 /// what keeps this class swappable for a real HTTP client later.
 class MockDataSource {
+  MockDataSource(this._prefs);
+
+  final SharedPreferences _prefs;
+
   bool _loaded = false;
   final Completer<void> _loadCompleter = Completer<void>();
 
@@ -70,7 +75,55 @@ class MockDataSource {
     _mockLoginResponse =
         MockLoginResponse.fromJson(authMock['mock_login_response'] as Map<String, dynamic>);
 
+    _restorePersistedOverrides();
     _loadCompleter.complete();
+  }
+
+  /// Overlays projects/tasks with whatever was last persisted by
+  /// [_persistProjects]/[_persistTasks], so creates/edits/deletes from a
+  /// previous run survive an app restart instead of resetting to the
+  /// bundled asset's original contents every time.
+  void _restorePersistedOverrides() {
+    final persistedProjects = _prefs.getString(AppConstants.mockDataProjectsOverrideKey);
+    if (persistedProjects != null) {
+      _projects = (jsonDecode(persistedProjects) as List)
+          .map((e) => ProjectModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+    }
+    final persistedTasks = _prefs.getString(AppConstants.mockDataTasksOverrideKey);
+    if (persistedTasks != null) {
+      _tasks = (jsonDecode(persistedTasks) as List)
+          .map((e) => TaskModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+    }
+
+    // Keep id counters ahead of anything restored so newly created items in
+    // this session never collide with ids minted in a previous one.
+    for (final p in _projects) {
+      final n = int.tryParse(p.id.replaceFirst('proj_', ''));
+      if (n != null && n >= _projectSeq) _projectSeq = n + 1;
+    }
+    for (final t in _tasks) {
+      final n = int.tryParse(t.id.replaceFirst('task_', ''));
+      if (n != null && n >= _taskSeq) _taskSeq = n + 1;
+    }
+  }
+
+  /// Fire-and-forget by design: callers stay synchronous (matching a
+  /// backend that would persist a write before responding, without the
+  /// mock layer needing async signatures throughout the repository layer).
+  void _persistProjects() {
+    unawaited(_prefs.setString(
+      AppConstants.mockDataProjectsOverrideKey,
+      jsonEncode(_projects.map((p) => p.toJson()).toList()),
+    ));
+  }
+
+  void _persistTasks() {
+    unawaited(_prefs.setString(
+      AppConstants.mockDataTasksOverrideKey,
+      jsonEncode(_tasks.map((t) => t.toJson()).toList()),
+    ));
   }
 
   void _assertNotForcedValidation(String value, String field) {
@@ -147,6 +200,7 @@ class MockDataSource {
       createdAt: DateTime.now(),
     );
     _projects.add(project);
+    _persistProjects();
     return project;
   }
 
@@ -160,6 +214,7 @@ class MockDataSource {
       throw NotFoundException('Simulated 404 — project "${project.id}" was not found.');
     }
     _projects[index] = project;
+    _persistProjects();
     return project;
   }
 
@@ -170,6 +225,8 @@ class MockDataSource {
     }
     _projects.removeAt(index);
     _tasks.removeWhere((t) => t.projectId == id);
+    _persistProjects();
+    _persistTasks();
   }
 
   // --------------------------------------------------------------- tasks --
@@ -211,6 +268,8 @@ class MockDataSource {
     );
     _tasks.add(task);
     _bumpProjectTaskCount(projectId, 1);
+    _persistTasks();
+    _persistProjects();
     return task;
   }
 
@@ -224,6 +283,7 @@ class MockDataSource {
       throw NotFoundException('Simulated 404 — task "${task.id}" was not found.');
     }
     _tasks[index] = task;
+    _persistTasks();
     return task;
   }
 
@@ -235,6 +295,8 @@ class MockDataSource {
     final projectId = _tasks[index].projectId;
     _tasks.removeAt(index);
     _bumpProjectTaskCount(projectId, -1);
+    _persistTasks();
+    _persistProjects();
   }
 
   TaskModel updateStatus(String id, TaskStatus status) {
