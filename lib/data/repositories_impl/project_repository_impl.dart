@@ -26,7 +26,12 @@ class ProjectRepositoryImpl implements ProjectRepository {
   Future<Cached<List<Project>>> getProjects({required String orgId}) async {
     if (_connectivity.isOffline) {
       final cached = _cache.readProjects(orgId);
-      if (cached == null) throw const OfflineNoCacheException();
+      if (cached == null) {
+        throw const OfflineNoCacheException(
+          "You're offline and your projects haven't been loaded yet. "
+          'Go online once to load them, then you can view them offline.',
+        );
+      }
       final projects = cached.items
           .map((e) => ProjectModel.fromJson(e as Map<String, dynamic>).toEntity())
           .toList();
@@ -58,7 +63,9 @@ class ProjectRepositoryImpl implements ProjectRepository {
     _assertOnline('create a project');
     return _simulatedNetwork.run(() async {
       await _dataSource.ensureLoaded();
-      return _dataSource.createProject(orgId: orgId, name: name, description: description).toEntity();
+      final created = _dataSource.createProject(orgId: orgId, name: name, description: description).toEntity();
+      await _refreshProjectsCache(orgId);
+      return created;
     });
   }
 
@@ -67,7 +74,9 @@ class ProjectRepositoryImpl implements ProjectRepository {
     _assertOnline('edit a project');
     return _simulatedNetwork.run(() async {
       await _dataSource.ensureLoaded();
-      return _dataSource.updateProject(ProjectModel.fromEntity(project)).toEntity();
+      final updated = _dataSource.updateProject(ProjectModel.fromEntity(project)).toEntity();
+      await _refreshProjectsCache(project.orgId);
+      return updated;
     });
   }
 
@@ -79,8 +88,20 @@ class ProjectRepositoryImpl implements ProjectRepository {
     _assertOnline('delete a project');
     return _simulatedNetwork.run(() async {
       await _dataSource.ensureLoaded();
+      final orgId = _dataSource.getProject(id).orgId;
       _dataSource.deleteProject(id);
+      await _refreshProjectsCache(orgId);
     });
+  }
+
+  /// Keeps the offline cache from ever going stale relative to an online
+  /// mutation — without this, flipping to offline right after creating,
+  /// editing, or deleting a project would still show the pre-mutation
+  /// snapshot, since the cache was otherwise only refreshed by a full
+  /// `getProjects()` fetch.
+  Future<void> _refreshProjectsCache(String orgId) async {
+    final models = _dataSource.getProjects(orgId);
+    await _cache.saveProjects(orgId, models.map((m) => m.toJson()).toList());
   }
 
   void _assertOnline(String action) {

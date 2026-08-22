@@ -1,3 +1,4 @@
+import '../../core/constants/app_constants.dart';
 import '../../core/errors/exceptions.dart';
 import '../../core/network/simulated_network.dart';
 import '../../domain/entities/cached.dart';
@@ -31,7 +32,12 @@ class TaskRepositoryImpl implements TaskRepository {
   Future<Cached<List<TaskItem>>> getTasks({required String projectId}) async {
     if (_connectivity.isOffline) {
       final cached = _cache.readTasks(projectId);
-      if (cached == null) throw const OfflineNoCacheException();
+      if (cached == null) {
+        throw const OfflineNoCacheException(
+          "You're offline and this project's tasks haven't been loaded yet. "
+          'Go online, open this project once so it can cache its tasks, then you can view/edit them offline.',
+        );
+      }
       final tasks =
           cached.items.map((e) => TaskModel.fromJson(e as Map<String, dynamic>).toEntity()).toList();
       return Cached(data: tasks, isStale: true, cachedAt: cached.cachedAt);
@@ -64,19 +70,28 @@ class TaskRepositoryImpl implements TaskRepository {
     _assertOnline('create a task');
     return _simulatedNetwork.run(() async {
       await _dataSource.ensureLoaded();
-      return _dataSource
+      final created = _dataSource
           .createTask(projectId: projectId, title: title, description: description, priority: priority, dueDate: dueDate)
           .toEntity();
+      await _refreshTaskCache(projectId);
+      return created;
     });
   }
 
   @override
   Future<TaskItem> updateTask(TaskItem task) {
-    _assertOnline('edit a task');
-    return _simulatedNetwork.run(() async {
-      await _dataSource.ensureLoaded();
-      return _dataSource.updateTask(TaskModel.fromEntity(task)).toEntity();
-    });
+    // Mirrors MockDataSource's own validation so a bad edit is rejected
+    // immediately — even offline — rather than only failing much later
+    // when the queued op is finally synced.
+    _assertValidTaskFields(task);
+    return _mutate(
+      projectId: task.projectId,
+      taskId: task.id,
+      opType: 'update_task',
+      payload: TaskModel.fromEntity(task).toJson(),
+      applyLocally: (_) => task,
+      applyOnline: () => _dataSource.updateTask(TaskModel.fromEntity(task)).toEntity(),
+    );
   }
 
   @override
@@ -84,7 +99,9 @@ class TaskRepositoryImpl implements TaskRepository {
     _assertOnline('delete a task');
     return _simulatedNetwork.run(() async {
       await _dataSource.ensureLoaded();
+      final projectId = _dataSource.getTask(id).projectId;
       _dataSource.deleteTask(id);
+      await _refreshTaskCache(projectId);
     });
   }
 
@@ -152,6 +169,8 @@ class TaskRepositoryImpl implements TaskRepository {
           _dataSource.updatePriority(op.taskId, TaskPriority.fromJson(op.payload['priority'] as String));
         case 'set_assignee':
           _dataSource.setAssignee(op.taskId, op.payload['user_id'] as String?);
+        case 'update_task':
+          _dataSource.updateTask(TaskModel.fromJson(op.payload));
       }
       await _pendingOps.removeById(op.id);
       synced++;
@@ -173,12 +192,23 @@ class TaskRepositoryImpl implements TaskRepository {
     if (!_connectivity.isOffline) {
       return _simulatedNetwork.run(() async {
         await _dataSource.ensureLoaded();
-        return applyOnline();
+        final result = applyOnline();
+        // Keeps the offline cache from ever going stale relative to an
+        // online edit — without this, flipping to offline right after an
+        // online mutation would show the pre-mutation snapshot, since the
+        // cache was otherwise only refreshed by a full `getTasks()` fetch.
+        await _refreshTaskCache(projectId);
+        return result;
       });
     }
 
     final cached = _cache.readTasks(projectId);
-    if (cached == null) throw const OfflineNoCacheException();
+    if (cached == null) {
+      throw const OfflineNoCacheException(
+        "You're offline and this project's tasks haven't been loaded yet. "
+        'Go online, open this project once so it can cache its tasks, then you can edit them offline.',
+      );
+    }
 
     final items = List<Map<String, dynamic>>.from(cached.items.cast<Map<String, dynamic>>());
     final index = items.indexWhere((e) => e['id'] == taskId);
@@ -202,10 +232,27 @@ class TaskRepositoryImpl implements TaskRepository {
     return updated;
   }
 
+  Future<void> _refreshTaskCache(String projectId) async {
+    final models = _dataSource.getTasks(projectId);
+    await _cache.saveTasks(projectId, models.map((m) => m.toJson()).toList());
+  }
+
+  void _assertValidTaskFields(TaskItem task) {
+    final title = task.title.trim();
+    if (title.isEmpty) {
+      throw const ValidationException('Task title is required.');
+    }
+    if (title == AppConstants.forceValidationErrorMarker) {
+      throw ValidationException(
+        'Simulated validation error: Task title may not be "${AppConstants.forceValidationErrorMarker}".',
+      );
+    }
+  }
+
   void _assertOnline(String action) {
     if (_connectivity.isOffline) {
       throw OfflineNoCacheException(
-        "You're offline — $action requires a connection. (Status/priority/assignee edits queue and sync automatically.)",
+        "You're offline — $action requires a connection. (Status/priority/assignee/full-detail edits queue and sync automatically.)",
       );
     }
   }
