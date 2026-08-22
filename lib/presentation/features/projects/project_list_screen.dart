@@ -3,9 +3,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/injector.dart';
-import '../../../core/errors/exceptions.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/error_presentation.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/empty_view.dart';
 import '../../../core/widgets/error_view.dart';
@@ -125,9 +125,9 @@ class _ProjectCard extends StatelessWidget {
     if (!context.mounted) return;
     try {
       await context.read<ProjectListCubit>().deleteProject(project.id);
-    } on AppException catch (e) {
+    } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+        showErrorSnackBar(context, e);
       }
     }
   }

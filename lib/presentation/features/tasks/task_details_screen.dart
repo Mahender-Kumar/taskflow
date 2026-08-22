@@ -4,9 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/di/injector.dart';
-import '../../../core/errors/exceptions.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/error_presentation.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/loading_view.dart';
@@ -72,16 +72,16 @@ class _TaskDetailsView extends StatelessWidget {
     try {
       await context.read<TaskDetailsCubit>().delete();
       if (context.mounted) context.pop(true);
-    } on AppException catch (e) {
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (e) {
+      if (context.mounted) showErrorSnackBar(context, e);
     }
   }
 
   Future<void> _runMutation(BuildContext context, Future<void> Function() action) async {
     try {
       await action();
-    } on AppException catch (e) {
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (e) {
+      if (context.mounted) showErrorSnackBar(context, e);
     }
   }
 
@@ -92,8 +92,8 @@ class _TaskDetailsView extends StatelessWidget {
     if (result == null || !context.mounted) return;
     try {
       await context.read<TaskDetailsCubit>().assignUser(result.userId);
-    } on AppException catch (e) {
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (e) {
+      if (context.mounted) showErrorSnackBar(context, e);
     }
   }
 

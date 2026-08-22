@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/errors/exceptions.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/error_presentation.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../domain/entities/project.dart';
 
@@ -52,9 +52,9 @@ class _CreateEditProjectSheetState extends State<CreateEditProjectSheet> {
     try {
       await widget.onSubmit(_nameController.text, _descriptionController.text);
       if (mounted) Navigator.of(context).pop();
-    } on AppException catch (e) {
+    } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+        showErrorSnackBar(context, e);
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
