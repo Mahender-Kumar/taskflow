@@ -40,8 +40,20 @@ class AuthSessionCubit extends Cubit<AuthSessionState> {
   final AuthRepository _authRepository;
 
   Future<void> checkExistingSession() async {
-    final session = await _authRepository.restoreSession();
-    emit(session == null ? const AuthSessionUnauthenticated() : AuthSessionAuthenticated(session));
+    try {
+      // `.timeout(...)` guards against the underlying secure-storage plugin
+      // call never resolving at all (observed on some Android emulator
+      // images the first time the keystore is touched) — without it, a hang
+      // here has no exception for the catch below to react to, and Splash
+      // would be stuck forever.
+      final session = await _authRepository.restoreSession().timeout(const Duration(seconds: 5));
+      emit(session == null ? const AuthSessionUnauthenticated() : AuthSessionAuthenticated(session));
+    } catch (_) {
+      // Whatever went wrong reading/refreshing a persisted session (secure
+      // storage being unavailable, a corrupted entry, ...), the user should
+      // land on Login rather than being stuck on Splash forever.
+      emit(const AuthSessionUnauthenticated());
+    }
   }
 
   void setSession(AuthSession session) => emit(AuthSessionAuthenticated(session));

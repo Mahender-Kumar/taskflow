@@ -155,6 +155,7 @@ class _ProjectDetailsView extends StatelessWidget {
               return ErrorView(message: projectState.message, onRetry: () => context.read<ProjectDetailsCubit>().load());
             }
             return CustomScrollView(
+              key: const Key('projectDetailsScrollView'),
               slivers: [
                 if (projectState is ProjectDetailsSuccess)
                   SliverToBoxAdapter(

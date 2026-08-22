@@ -48,6 +48,7 @@ class _ProfileView extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
       body: ListView(
+        key: const Key('profileListView'),
         padding: const EdgeInsets.all(AppSpacing.md),
         children: [
           if (session != null)

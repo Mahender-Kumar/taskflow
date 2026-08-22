@@ -29,11 +29,19 @@ GoRouter buildAppRouter(AuthSessionCubit authSessionCubit) {
       }
 
       final loggedIn = authState is AuthSessionAuthenticated;
-      final onAuthScreens =
-          location == AppRoutes.login || location == AppRoutes.register || location == AppRoutes.splash;
 
-      if (!loggedIn && !onAuthScreens) return AppRoutes.login;
-      if (loggedIn && onAuthScreens) return AppRoutes.home;
+      // The auth state is resolved (no longer Unknown) — Splash must always
+      // hand off to Home or Login here. Without this, landing on `/splash`
+      // while Unauthenticated would fall through the generic check below
+      // (since `/splash` was also treated as an "auth screen") and never
+      // redirect anywhere, leaving Splash's spinner on screen forever.
+      if (location == AppRoutes.splash) {
+        return loggedIn ? AppRoutes.home : AppRoutes.login;
+      }
+
+      final onAuthOnlyScreens = location == AppRoutes.login || location == AppRoutes.register;
+      if (!loggedIn && !onAuthOnlyScreens) return AppRoutes.login;
+      if (loggedIn && onAuthOnlyScreens) return AppRoutes.home;
       return null;
     },
     routes: [
