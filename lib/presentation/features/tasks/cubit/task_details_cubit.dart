@@ -43,19 +43,24 @@ class TaskDetailsCubit extends Cubit<TaskDetailsState> {
     this._taskRepository,
     this._assignTaskUseCase,
     this._authSessionCubit,
+    this.projectId,
     this.taskId,
   ) : super(const TaskDetailsLoading());
 
   final TaskRepository _taskRepository;
   final AssignTaskUseCase _assignTaskUseCase;
   final AuthSessionCubit _authSessionCubit;
+  final String projectId;
   final String taskId;
 
   Future<void> load() async {
     emit(const TaskDetailsLoading());
     try {
       await _authSessionCubit.ensureValidSession();
-      final task = await _taskRepository.getTask(taskId);
+      // Passing `projectId` lets this be served from the offline cache
+      // (reflecting any not-yet-synced offline edit) instead of always
+      // reading the live mock backend regardless of connectivity.
+      final task = await _taskRepository.getTask(taskId, projectId: projectId);
       emit(TaskDetailsSuccess(task));
     } on AppException catch (e) {
       emit(TaskDetailsError(e.message));

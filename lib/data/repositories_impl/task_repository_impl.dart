@@ -52,7 +52,16 @@ class TaskRepositoryImpl implements TaskRepository {
   }
 
   @override
-  Future<TaskItem> getTask(String id) {
+  Future<TaskItem> getTask(String id, {String? projectId}) async {
+    if (_connectivity.isOffline && projectId != null) {
+      final cached = _cache.readTasks(projectId);
+      final match = cached?.items.cast<Map<String, dynamic>>().where((e) => e['id'] == id);
+      if (match == null || match.isEmpty) {
+        throw NotFoundException('Simulated 404 — task "$id" was not found in the offline cache.');
+      }
+      return TaskModel.fromJson(match.first).toEntity();
+    }
+
     return _simulatedNetwork.run(() async {
       await _dataSource.ensureLoaded();
       return _dataSource.getTask(id).toEntity();

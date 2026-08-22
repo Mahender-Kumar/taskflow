@@ -52,7 +52,8 @@ void main() {
   tearDown(() => sl.reset());
 
   testWidgets('tapping a status chip calls the repository and updates the badge', (tester) async {
-    when(() => taskRepository.getTask('task_1')).thenAnswer((_) async => _task(TaskStatus.todo));
+    when(() => taskRepository.getTask('task_1', projectId: 'proj_1'))
+        .thenAnswer((_) async => _task(TaskStatus.todo));
     when(() => taskRepository.updateStatus(projectId: 'proj_1', taskId: 'task_1', status: TaskStatus.done))
         .thenAnswer((_) async => _task(TaskStatus.done));
 

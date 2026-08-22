@@ -8,7 +8,12 @@ abstract class TaskRepository {
   /// the device is in simulated offline mode.
   Future<Cached<List<TaskItem>>> getTasks({required String projectId});
 
-  Future<TaskItem> getTask(String id);
+  /// When [projectId] is known and the device is in simulated offline mode,
+  /// this is served from that project's cached task list (so it reflects
+  /// any offline edit not yet synced) instead of the live mock backend.
+  /// [projectId] is optional because some callers (e.g. resolving a
+  /// notification's target task) don't know it ahead of time.
+  Future<TaskItem> getTask(String id, {String? projectId});
 
   Future<TaskItem> createTask({
     required String projectId,

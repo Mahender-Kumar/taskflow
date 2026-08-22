@@ -46,6 +46,7 @@ class TaskDetailsScreen extends StatelessWidget {
             sl<TaskRepository>(),
             sl<AssignTaskUseCase>(),
             sl<AuthSessionCubit>(),
+            projectId,
             taskId,
           )..load(),
         ),
